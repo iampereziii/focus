@@ -16,7 +16,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * only the proxy, running ahead of every request, can.
  *
  * This is for reading *who is signed in*. It must never become a second way to
- * read `Task`/`Session`/`Topic` rows — `lib/supabase/server.ts`'s service-role
+ * read `Task`/`Session` rows — `lib/supabase/server.ts`'s service-role
  * client stays the only data-access path.
  */
 

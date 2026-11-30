@@ -57,8 +57,16 @@ describe("v1 cuts — things that must not exist", () => {
     expect(existsSync(path.join(root, "src/components/topics"))).toBe(false);
   });
 
-  it("KEEPS /api/topics — topic creation survives the board (Gap 14)", () => {
-    expect(existsSync(path.join(root, "src/app/api/topics/route.ts"))).toBe(true);
+  it("has no Topic left anywhere — no route, no store, no picker (ADR-0008)", () => {
+    // Inverted 2026-11-30: Gap 14 kept `/api/topics` alive after the board was
+    // cut; ADR-0008 removed Topic from the domain model entirely.
+    for (const p of [
+      "src/app/api/topics",
+      "src/lib/store/topics.ts",
+      "src/components/capture/TopicPicker.tsx",
+    ]) {
+      expect(existsSync(path.join(root, p)), p).toBe(false);
+    }
   });
 
   it("declares no OPENAI_* variables (.env.example, Convention #2)", () => {
@@ -167,11 +175,20 @@ describe("schema — the contract lives in the database", () => {
     expect(migration).not.toMatch(/create policy[^;]*on sessions[^;]*for delete/i);
   });
 
-  it("seeds reference data only — the app starts empty (Gap 5)", () => {
-    const seed = read("supabase/seed.sql");
-    expect(seed).toMatch(/insert into topics/i);
-    expect(seed).not.toMatch(/insert into sessions/i);
-    expect(seed).not.toMatch(/insert into tasks/i);
+  it("ends at FOUR tables: 0011 drops `topics` and `tasks.topic_id` (ADR-0008)", () => {
+    const drop = read("supabase/migrations/0011_drop_topics.sql").replace(/^\s*--.*$/gm, "");
+    expect(drop).toMatch(/alter table tasks drop column if exists topic_id;/);
+    expect(drop).toMatch(/drop table if exists topics;/);
+    expect(drop).toMatch(/drop type if exists topic_status;/);
+    // The column goes before the table: its FK would otherwise block the drop.
+    expect(drop.indexOf("drop column if exists topic_id")).toBeLessThan(
+      drop.indexOf("drop table if exists topics"),
+    );
+  });
+
+  it("seeds nothing — the app starts empty (Gap 5), and since ADR-0008 there is no Inbox", () => {
+    const seed = read("supabase/seed.sql").replace(/^\s*--.*$/gm, "");
+    expect(seed).not.toMatch(/insert into/i);
   });
 });
 

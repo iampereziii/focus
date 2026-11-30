@@ -15,7 +15,9 @@
  * the thing to re-read if this screen ever feels like it is missing something:
  * the missing thing is deliberately somewhere else.
  *
- * A PLAIN list grouped by topic: title, topic, status. Deliberately NO age and
+ * A PLAIN, FLAT list: title and status, newest first — the store's own order,
+ * not a ranking. It was grouped by topic until ADR-0008 removed Topic; the
+ * grouping was never what this screen was for. Deliberately NO age and
  * NO displacement annotations — displacement needs logged data that does not
  * exist at v1, and the "deliberately uncomfortable" variant was considered and
  * not taken (Discovery Decision 2).
@@ -53,7 +55,7 @@
  *
  * SSR since 2026-08-18 (feature-brief-cookie-session-ssr-swap.md): a Server
  * Component now, per the project-spec Routes table. Rule 1's redirect and the
- * topic/task reads happen in ONE server-side pass, before anything client-side
+ * task reads happen in ONE server-side pass, before anything client-side
  * mounts — no more duplicate `/api/sessions/active` call racing the layout's.
  * The interactive half (the gate Sheet) is `BacklogList`.
  *
@@ -74,7 +76,6 @@
 
 import { redirect } from "next/navigation";
 import { activeSession, sessionsPlannedForResume } from "@/lib/store/sessions";
-import { listTopics } from "@/lib/store/topics";
 import { listTasks } from "@/lib/store/tasks";
 import { BacklogList } from "@/components/session/BacklogList";
 
@@ -111,11 +112,10 @@ export default async function BacklogPage() {
   const endOfToday = new Date();
   endOfToday.setHours(23, 59, 59, 999);
 
-  const [topics, tasks, pinned] = await Promise.all([
-    listTopics(),
+  const [tasks, pinned] = await Promise.all([
     listTasks({ status: "backlog" }),
     sessionsPlannedForResume(endOfToday),
   ]);
 
-  return <BacklogList topics={topics} tasks={tasks} pinned={pinned} />;
+  return <BacklogList tasks={tasks} pinned={pinned} />;
 }

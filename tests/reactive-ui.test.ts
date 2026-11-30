@@ -71,7 +71,7 @@ describe("EFFECTS covers every write route — the absence trap", () => {
 
 describe("keysFor — deriving invalidation from a written URL", () => {
   it("maps each segment to its coarse domain-noun keys", () => {
-    expect(keysFor("/api/topics")).toEqual(["topics"]);
+    expect(keysFor("/api/tasks/abc")).toEqual(["tasks"]);
     expect(keysFor("/api/checkins/abc")).toEqual(["sessions"]);
   });
 

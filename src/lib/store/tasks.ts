@@ -40,14 +40,12 @@ import { toTask } from "./mappers";
 import type { Task, TaskStatus } from "@/types/db";
 
 export interface ListTasksFilter {
-  topicId?: string;
   status?: TaskStatus;
 }
 
 export async function listTasks(filter: ListTasksFilter = {}): Promise<Task[]> {
   let query = supabaseServer().from("tasks").select("*");
 
-  if (filter.topicId !== undefined) query = query.eq("topic_id", filter.topicId);
   if (filter.status !== undefined) query = query.eq("status", filter.status);
 
   const { data, error } = await query.order("created_at", { ascending: false });
@@ -67,19 +65,16 @@ export async function getTask(id: string): Promise<Task | null> {
 }
 
 /**
- * Rule 8: no orphan tasks — `topicId` is required and FK-enforced. The seeded
- * `Inbox` topic is why capture never blocks on classification.
+ * A task is only its `what` — there is no Topic (ADR-0008, which retired Rule 8).
+ * No UI calls this since ADR-0004; it is kept, as ADR-0004 chose.
  *
  * Do not add required fields to this signature. Every one costs time on the path
  * the 20-second build gate is measured against.
  */
-export async function createTask(input: {
-  what: string;
-  topicId: string;
-}): Promise<Task> {
+export async function createTask(input: { what: string }): Promise<Task> {
   const { data, error } = await supabaseServer()
     .from("tasks")
-    .insert({ what: input.what.trim(), topic_id: input.topicId, status: "backlog" })
+    .insert({ what: input.what.trim(), status: "backlog" })
     .select("*")
     .single();
 

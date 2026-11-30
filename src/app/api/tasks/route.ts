@@ -6,12 +6,11 @@ import type { TaskStatus } from "@/types/db";
 
 const TASK_STATUSES: readonly TaskStatus[] = ["backlog", "today", "done", "dropped"];
 
-/** GET — list tasks, filterable by topic + status. */
+/** GET — list tasks, filterable by status. */
 export async function GET(req: Request): Promise<Response> {
   if ((await currentUserId(req)) === null) return unauthorized();
 
   const url = new URL(req.url);
-  const topicId = url.searchParams.get("topicId") ?? undefined;
   const statusParam = url.searchParams.get("status");
   const status =
     statusParam !== null && (TASK_STATUSES as readonly string[]).includes(statusParam)
@@ -19,14 +18,14 @@ export async function GET(req: Request): Promise<Response> {
       : undefined;
 
   try {
-    return apiOk(await listTasks({ topicId, status }));
+    return apiOk(await listTasks({ status }));
   } catch (err) {
     return apiFailure(err);
   }
 }
 
 /**
- * POST — create a task. ONLY `what` + `topicId` required (`createTaskSchema`).
+ * POST — create a task. ONLY `what` is required (`createTaskSchema`).
  *
  * Rule 9: CAPTURE IS CHEAP; STARTING IS GATED. `why` and `finishLine` are
  * collected at session start, not here — the gate belongs at the moment of
@@ -35,8 +34,7 @@ export async function GET(req: Request): Promise<Response> {
  * DO NOT ADD REQUIRED FIELDS. The whole project exists because a
  * higher-friction version of this protocol was abandoned the day it was written.
  *
- * Rule 8: no orphan tasks. `topicId` is required; the seeded `Inbox` topic is
- * why capture never blocks on classification.
+ * No UI caller since ADR-0004 (kept as it chose). No topic since ADR-0008.
  */
 export async function POST(req: Request): Promise<Response> {
   if ((await currentUserId(req)) === null) return unauthorized();

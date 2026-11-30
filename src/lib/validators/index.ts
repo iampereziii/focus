@@ -32,29 +32,16 @@ export const checkInIntervalSchema = z.union([
 
 export const interruptTagSchema = z.enum(["pr", "alert", "dm", "meeting", "other"]);
 
-// ── Topics ────────────────────────────────────────────────────────────────────
-
-/**
- * Created inline from quick capture — ONE FIELD, not a board (Gap 14).
- * `color` is assigned server-side from the fixed palette, `status` defaults to
- * `active`, `why` stays null (Rule 15 deferred). Nothing else is collected: this
- * sits on the friction-critical path.
- */
-export const createTopicSchema = z.object({
-  name: z.string().trim().min(1).max(80),
-});
-
 // ── Tasks ─────────────────────────────────────────────────────────────────────
 
 /**
- * Rule 9 — CAPTURE IS CHEAP. Only `what` + `topicId`.
+ * Only `what`. There is no Topic (ADR-0008). No UI caller since ADR-0004.
  * Do not add required fields here. This is the friction-critical path, and the
  * whole project exists because a higher-friction version was abandoned the day
  * it was written.
  */
 export const createTaskSchema = z.object({
   what: z.string().trim().min(1).max(200),
-  topicId: z.uuid(),
 });
 
 export const updateTaskSchema = z
@@ -81,10 +68,11 @@ export const updateTaskSchema = z
  *
  * ADR-0004 — THE GATE NOW HAS TWO TARGETS, and still exactly one shape.
  *
- * `taskId` starts a task that already exists (the `/` resume path). `topicId`
+ * `taskId` starts a task that already exists (the `/` resume path). NO `taskId`
  * starts one that does not exist yet — the ⌘K path, where capture and the gate
- * are the same act and the Task is created inside the start transaction.
- * EXACTLY ONE must be present; the XOR is enforced below on the union itself.
+ * are the same act and the Task is created inside the start transaction from
+ * `what` alone. Until ADR-0008 the new-task target was a `topicId`, with an XOR
+ * against `taskId`; with no Topic, the absence of `taskId` is the target.
  *
  * Note what did NOT happen here: `kind` is still a three-arm discriminated
  * union and there is still no fourth arm. This file's rule against an
@@ -98,7 +86,6 @@ export const updateTaskSchema = z
 const startFocusSchema = z.object({
   kind: z.literal("focus"),
   taskId: z.uuid().optional(),
-  topicId: z.uuid().optional(),
   what: z.string().trim().min(1).max(200),
   why: gateText,
   finishLine: gateText,
@@ -158,29 +145,11 @@ const startSessionUnion = z.discriminatedUnion("kind", [
 ]);
 
 /**
- * ADR-0004's XOR, applied to the union rather than to the `focus` arm.
- *
- * It sits OUT HERE for one structural reason: `z.discriminatedUnion` needs its
- * members to expose an object shape, and refining an arm in place wraps it in
- * something that no longer does. Attaching the check after the union keeps the
- * three arms literal and inspectable — which is what `guardrails.test.ts` reads
- * to prove Rules 2 and 3 are enforced at the boundary.
- *
- * A `focus` start must name exactly one target: `taskId` for a task that
- * exists, `topicId` for one created inside the start transaction. Neither is a
- * 422 for the same reason both is — the gate must know what it is starting.
+ * The start body. No refinement any more: ADR-0004's `taskId`/`topicId` XOR
+ * went with the Topic (ADR-0008). A `focus` start with a `taskId` resumes that
+ * task; one without creates the task inside the start transaction.
  */
-export const startSessionSchema = startSessionUnion.superRefine((value, ctx) => {
-  if (value.kind !== "focus") return;
-  if ((value.taskId === undefined) === (value.topicId === undefined)) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["taskId"],
-      message:
-        "A focus session needs exactly one of `taskId` (an existing task) or `topicId` (a new one).",
-    });
-  }
-});
+export const startSessionSchema = startSessionUnion;
 
 export type StartSessionInput = z.infer<typeof startSessionSchema>;
 
@@ -228,7 +197,7 @@ export const resumeSessionSchema = z
  * 422 without `why` and `finishLine`.
  *
  * Gap 26: promotion does NOT relabel anything. One transaction, four effects:
- * close the filler `switched`, create the Task (topic defaults to Inbox), INSERT
+ * close the filler `switched`, create the Task, INSERT
  * a new `focus` session parented to the closed filler, and close the GRANDPARENT
  * with `grandparentStatus`. No row's `kind` is ever mutated.
  *
@@ -241,7 +210,6 @@ export const promoteSessionSchema = z.object({
   finishLine: gateText,
   checkInIntervalMinutes: checkInIntervalSchema,
   grandparentStatus: z.enum(["partial", "abandoned"]).default("partial"),
-  topicId: z.uuid().optional(),
 });
 
 // ── Rule 26: the check-in probe ───────────────────────────────────────────────

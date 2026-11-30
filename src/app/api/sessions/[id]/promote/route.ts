@@ -14,7 +14,7 @@ import { promoteSessionSchema } from "@/lib/validators";
  *      status: a session that ended because you moved to something else, with the
  *      move recorded rather than hidden. Its minutes stay visible as their own
  *      row, which is the number A10 is written against.
- *   2. create a Task from the child's `what` (topic defaults to `Inbox`)
+ *   2. create a Task from the child's `what`
  *   3. INSERT a new session, `kind = 'focus'`, `parentSessionId` = the CLOSED
  *      filler — the lineage record, so the chain reads grandparent → filler →
  *      promoted work
@@ -50,7 +50,6 @@ export async function POST(
       finishLine: parsed.data.finishLine,
       checkInIntervalMinutes: parsed.data.checkInIntervalMinutes,
       grandparentStatus: parsed.data.grandparentStatus,
-      topicId: parsed.data.topicId,
     });
     return apiOk(promoted, 201);
   } catch (err) {

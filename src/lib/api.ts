@@ -30,7 +30,6 @@ import { invalidate, type LiveKey } from "@/lib/live";
  * distinction is what the wiring test in tests/reactive-ui.test.ts checks.
  */
 export const EFFECTS: Record<string, readonly LiveKey[]> = {
-  topics: ["topics"],
   tasks: ["tasks"],
   sessions: ["sessions", "active-session"],
   checkins: ["sessions"],

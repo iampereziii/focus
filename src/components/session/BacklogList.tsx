@@ -4,12 +4,14 @@
  * The interactive half of `/`.
  *
  * `(app)/page.tsx` is a Server Component (feature-brief-cookie-session-ssr-swap.md)
- * that resolves Rule 1's redirect and fetches topics/tasks/the pinned list in one
+ * that resolves Rule 1's redirect and fetches tasks and the pinned list in one
  * server-side pass. This owns only what a Server Component can't: which task's
  * gate Sheet is open, and which row is mid-drop.
  *
- * A PLAIN list grouped by topic: title, topic, status. Deliberately NO age and NO
+ * A PLAIN, FLAT list, newest first: title and status. Deliberately NO age and NO
  * displacement annotations (Rule 12) — see `(app)/page.tsx` for the full framing.
+ * It was grouped by topic, with a coloured dot and spine per group, until
+ * ADR-0008 removed Topic. Do not re-add a grouping or a sort to fill the space.
  *
  * ── RENAMED, NOT RE-SOURCED (ADR-0004, 2026-08-20) ──────────────────────────
  *
@@ -50,8 +52,7 @@
  *     have yet. Adding it here pre-empts that checkpoint.
  *   · task counts, anywhere — not on group headers, not in the page header
  *     (brief Risk 3). A number that only grows is pressure, which Discovery
- *     Decision 2's "no nagging" clause forbids; a per-group count additionally
- *     ranks topics by size, an ordering the app did not choose.
+ *     Decision 2's "no nagging" clause forbids.
  *   · streaks, progress bars, completion percentages, badges — retention
  *     mechanics aimed at a churn problem a solo tool does not have. The SDT
  *     research the brief cites finds they frustrate autonomy rather than
@@ -59,10 +60,11 @@
  *   · ranking, scoring, invented sort order, or a "recommended next" affordance.
  *
  * What it licenses, and what is actually implemented below:
- *   · TYPE HIERARCHY — the task title is the dominant element; topic and section
- *     labels recede to small caps. Three type sizes on the screen, no more.
- *   · ONE HUE — `topic.color` is the only colour, as a group spine and a dot.
- *     There is no accent token (brief Gap 5).
+ *   · TYPE HIERARCHY — the task title is the dominant element; section labels
+ *     recede to small caps. Three type sizes on the screen, no more.
+ *   · NO HUE — this screen carried `topic.color` as a group spine and a dot
+ *     until ADR-0008, which made the app monochrome by design. There is no
+ *     accent token (brief Gap 5), and adding colour back reverses ADR-0008.
  *   · AFFORDANCE WEIGHT — `Start` and `Drop` used to be the same `ghost` button,
  *     so the destructive action had equal pull with the committing one: two
  *     decisions per row rather than one. `Start` is now the whole row; `Drop`
@@ -89,14 +91,12 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { GateForm } from "@/components/session/GateForm";
 import { Sheet } from "@/components/ui";
-import type { Session, Task, Topic } from "@/types/db";
+import type { Session, Task } from "@/types/db";
 
 export function BacklogList({
-  topics,
   tasks: initialTasks,
   pinned,
 }: {
-  topics: Topic[];
   tasks: Task[];
   pinned: Session[];
 }) {
@@ -111,10 +111,6 @@ export function BacklogList({
   // Rows mid-drop. Purely presentational — the row is still in `tasks` until the
   // write returns, so a failed drop puts it back rather than lying about it.
   const [dropping, setDropping] = useState<ReadonlySet<string>>(new Set());
-
-  const byTopic = topics
-    .map((topic) => ({ topic, items: tasks.filter((t) => t.topicId === topic.id) }))
-    .filter((group) => group.items.length > 0);
 
   // One tap, no confirmation, no note (Rule 9 — capture is cheap, and so is
   // giving up on it). Drops locally rather than reloading: the row is gone the
@@ -209,7 +205,7 @@ export function BacklogList({
         Stretching the panel to fill would be worse than either — an empty state
         is a statement, not a container.
       */}
-      {byTopic.length === 0 && (
+      {tasks.length === 0 && (
         <div className="compact:flex compact:flex-1 compact:items-center">
         <div className="w-full rounded-xl border border-dashed border-border-strong px-gutter py-rhythm-loose text-center compact:rounded-lg">
           <p className="text-body font-medium">Nothing open.</p>
@@ -232,44 +228,16 @@ export function BacklogList({
       )}
 
       {/*
-        TWO COLUMNS OF GROUPS UNDER `compact` (revised 2026-09-07). Measured at
-        500 px wide this screen was 350 px of single column, which shows about
-        six rows in the 420-tall window it is actually used in while the other
-        half of the width carries nothing. Same groups, same order, same rows —
-        laid into the width instead of down it.
-
-        Still Rule 12's plain list: no counts, no age, no ranking, and the group
-        order is untouched. A wrapping row with a min-width — and unlike the gate's
-        pairing rows this one KEEPS its wrap, because the number of topic groups is
-        data rather than layout: two columns at 500 px, more when the window is
-        dragged wider, and the 13rem floor is what stops a third column squashing
-        rather than what rescues a window narrower than 500 (there is no such
-        window any more).
+        ONE FLAT LIST (ADR-0008). This was a wrapping row of topic groups, two
+        columns at 500 px, each with a coloured dot and spine. With no Topic there
+        is nothing to group by, and the order is the store's own (`created_at
+        desc`) — not a ranking. Nothing wraps any more: a single list has nothing
+        to lay side by side, so this screen no longer has a row whose height
+        depends on data.
       */}
-      <div className="flex flex-wrap items-start gap-x-rhythm gap-y-rhythm">
-      {byTopic.map(({ topic, items }) => (
-        <section key={topic.id} className="min-w-[13rem] flex-1 space-y-rhythm-tight">
-          <h2 className="flex items-center gap-2 text-label font-semibold uppercase tracking-wider text-muted">
-            <span
-              aria-hidden
-              className="inline-block h-2 w-2 shrink-0 rounded-full"
-              style={{ backgroundColor: topic.color }}
-            />
-            {topic.name}
-          </h2>
-
-          {/*
-            The group's common region. Rule 12's grouping is REAL grouping, not
-            decoration (spec, Gap 14), so colouring it is reinforcement of a fact
-            rather than invention of one. Muted with `color-mix` so a screen with
-            several topics reads as a list, not a paint chart — the dot above
-            carries the colour at full strength.
-          */}
-          <ul
-            className="space-y-0.5 border-l-2 pl-2.5"
-            style={{ borderLeftColor: `color-mix(in srgb, ${topic.color} 55%, transparent)` }}
-          >
-            {items.map((task) => (
+      {tasks.length > 0 && (
+        <ul className="space-y-0.5">
+            {tasks.map((task) => (
               <li
                 key={task.id}
                 className={`group flex items-center rounded-lg border border-transparent transition hover:border-border hover:bg-surface-hover ${
@@ -340,10 +308,8 @@ export function BacklogList({
                 </button>
               </li>
             ))}
-          </ul>
-        </section>
-      ))}
-      </div>
+        </ul>
+      )}
 
       <Sheet open={gating !== null} onClose={() => setGating(null)} title="Start a session">
         {/* No `onStarted`: this page unmounts on the navigation, taking the sheet

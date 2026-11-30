@@ -17,7 +17,7 @@
 
 import useSWR, { mutate, type SWRResponse } from "swr";
 
-export type LiveKey = "tasks" | "topics" | "sessions" | "active-session";
+export type LiveKey = "tasks" | "sessions" | "active-session";
 
 /**
  * `key: null` disables the fetch entirely (Risk 3).

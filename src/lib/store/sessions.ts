@@ -20,8 +20,7 @@ import "server-only";
 import { cache } from "react";
 import { supabaseServer } from "@/lib/supabase/server";
 import { toSession } from "./mappers";
-import { topicForTask } from "./topics";
-import type { CheckInInterval, InterruptTag, Session, SessionStatus, Topic } from "@/types/db";
+import type { CheckInInterval, InterruptTag, Session, SessionStatus } from "@/types/db";
 
 type Row = Record<string, unknown>;
 
@@ -92,30 +91,18 @@ export async function sessionWithRelations(
   session: Session;
   parent: Session | null;
   children: Session[];
-  /**
-   * The topic this session's task belongs to, or `null` for an interrupt.
-   *
-   * READ ONLY, and for ONE purpose: the scratch pad is tinted with it, so the
-   * thinking space is visibly part of the topic being worked in
-   * (feature-brief-design-system-pass.md). It is deliberately not the start of a
-   * topic-aware session screen — Rule 12 keeps topic to grouping and a dot, and
-   * nothing else here should start branching on this.
-   */
-  topic: Topic | null;
 } | null> {
   const session = await getSession(id);
   if (session === null) return null;
 
-  // Three reads in parallel, not sequentially: the topic does not depend on the
-  // parent or the children, so adding it costs latency only if it is awaited on
-  // its own.
-  const [parent, children, topic] = await Promise.all([
+  // Two reads in parallel, not sequentially: the children do not depend on the
+  // parent.
+  const [parent, children] = await Promise.all([
     session.parentSessionId === null ? null : getSession(session.parentSessionId),
     childSessions(id),
-    session.taskId === null ? null : topicForTask(session.taskId),
   ]);
 
-  return { session, parent, children, topic };
+  return { session, parent, children };
 }
 
 /** The interrupts this session suspended for, oldest first. Uses `sessions_parent`. */
@@ -220,14 +207,12 @@ export async function startFocusSession(input: {
  * 409 in `apiFailure()` with no second branch to keep in sync.
  */
 export async function startFocusOnNewTask(input: {
-  topicId: string;
   what: string;
   why: string;
   finishLine: string;
   checkInIntervalMinutes: CheckInInterval;
 }): Promise<Session> {
   const { data, error } = await supabaseServer().rpc("start_focus_on_new_task", {
-    p_topic_id: input.topicId,
     p_what: input.what,
     p_why: input.why,
     p_finish_line: input.finishLine,
@@ -302,7 +287,6 @@ export async function promoteFiller(input: {
   finishLine: string;
   checkInIntervalMinutes: CheckInInterval;
   grandparentStatus: "partial" | "abandoned";
-  topicId?: string;
 }): Promise<Session> {
   const { data, error } = await supabaseServer().rpc("promote_filler", {
     p_filler_id: input.fillerId,
@@ -310,7 +294,6 @@ export async function promoteFiller(input: {
     p_finish_line: input.finishLine,
     p_interval: input.checkInIntervalMinutes,
     p_grandparent_status: input.grandparentStatus,
-    p_topic_id: input.topicId ?? null,
   });
   return oneSession(data, error);
 }

@@ -13,7 +13,6 @@ import {
   checkInIntervalSchema,
   closeSessionSchema,
   createTaskSchema,
-  createTopicSchema,
   promoteSessionSchema,
   startSessionSchema,
   sessionIdSchema,
@@ -22,18 +21,16 @@ import {
 const TASK = "11111111-1111-4111-8111-111111111111";
 const PARENT = "22222222-2222-4222-8222-222222222222";
 
-describe("Rule 9 — capture is cheap", () => {
-  it("accepts a task with only `what` + `topicId`", () => {
-    expect(createTaskSchema.safeParse({ what: "Draft the ADR", topicId: TASK }).success)
-      .toBe(true);
-  });
-
-  it("creates a topic from a name alone (Gap 14)", () => {
-    expect(createTopicSchema.safeParse({ name: "Sanofi" }).success).toBe(true);
+describe("a task is only its `what` (ADR-0008)", () => {
+  // Was "Rule 9 — capture is cheap" with `what` + `topicId`. ADR-0004 retired
+  // Rule 9 and ADR-0008 retired Rule 8 (no orphan tasks) with the Topic, so a
+  // task needs nothing but its title.
+  it("accepts a task with only `what`", () => {
+    expect(createTaskSchema.safeParse({ what: "Draft the ADR" }).success).toBe(true);
   });
 
   it("rejects a whitespace-only task title", () => {
-    expect(createTaskSchema.safeParse({ what: "   ", topicId: TASK }).success).toBe(false);
+    expect(createTaskSchema.safeParse({ what: "   " }).success).toBe(false);
   });
 });
 
@@ -64,9 +61,13 @@ describe("Rules 2 & 3 — no WHY, no start; no FINISH LINE, no start", () => {
     expect(startSessionSchema.safeParse(withoutFinishLine).success).toBe(false);
   });
 
-  it("rejects a focus session with no taskId", () => {
+  it("treats a focus start with no taskId as a NEW task, still gated (ADR-0008)", () => {
+    // Inverted on purpose: until ADR-0008 a missing `taskId` needed a `topicId`
+    // instead. Now its absence IS the new-task target — but the gate still
+    // applies to it in full.
     const { taskId: _omitted, ...withoutTask } = gated;
-    expect(startSessionSchema.safeParse(withoutTask).success).toBe(false);
+    expect(startSessionSchema.safeParse(withoutTask).success).toBe(true);
+    expect(startSessionSchema.safeParse({ ...withoutTask, why: "" }).success).toBe(false);
   });
 });
 

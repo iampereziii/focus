@@ -38,7 +38,6 @@ const readSql = (p: string) => read(p).replace(/^\s*--.*$/gm, "");
 
 const taskRow = {
   id: "11111111-1111-4111-8111-111111111111",
-  topic_id: "22222222-2222-4222-8222-222222222222",
   what: "Rename the sync job",
   why: "It is blocking two tickets",
   finish_line: "Renamed and deployed to staging",
@@ -125,15 +124,14 @@ describe("GateForm — pre-filled, never pre-empted", () => {
     expect(gate).toMatch(/onChange=\{\(e\) => setFinishLine\(e\.target\.value\)\}/);
   });
 
-  it("adds NO sixth field — the sheet is at its ceiling", () => {
-    // Five is the edge of the safe band (CLAUDE.md #2). The rejected follow-on
-    // was showing the previous session's outcome note above WHY (Risk 4).
-    // Counted on the OPENING TAG, not on `<Field label=` as one literal: two of
-    // the five gained a `className` on 2026-09-07 (the pairing rows) and are
-    // multi-line now, so the props no longer sit on the same line as the tag.
-    // The ceiling this guards is unchanged — five, and a sixth is the 20-second
-    // build gate being spent, not a design tweak.
-    expect(gate.match(/<Field\b/g)).toHaveLength(5);
+  it("renders FOUR fields — ADR-0008 freed a slot, and nothing may spend it", () => {
+    // Five was the edge of the safe band (CLAUDE.md #2); ADR-0008 removed the
+    // Topic field, leaving four. The freed slot is headroom, not a vacancy, so
+    // this pins four rather than "at most five". The rejected follow-on was
+    // showing the previous session's outcome note above WHY (Risk 4).
+    // Counted on the OPENING TAG, not on `<Field label=`, because some fields
+    // carry multi-line props.
+    expect(gate.match(/<Field\b/g)).toHaveLength(4);
     expect(gate).not.toMatch(/outcomeNote/);
   });
 
