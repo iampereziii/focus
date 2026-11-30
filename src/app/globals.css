@@ -182,11 +182,11 @@
  * of the "looks unfinished" symptom this redesign was bought to fix.
  *
  * NEUTRALS ONLY — there is deliberately NO accent token (brief Gap 5, decided
- * 2026-08-18). `Topic.color` is the single hue on the screen and it means
- * exactly one thing: which topic a task belongs to. A second colour system would
- * compete with it for the eye and force the reader to learn which of the two
- * carries data. Hierarchy here is carried by WEIGHT, SIZE and ELEVATION, never
- * by hue.
+ * 2026-08-18). The app's one hue used to be `Topic.color`, meaning "which topic
+ * a task belongs to"; ADR-0008 removed Topic and made the app MONOCHROME BY
+ * DESIGN — with nothing for colour to mean, none is used. Adding a colour or an
+ * accent reverses ADR-0008 and needs its own ADR. Hierarchy here is carried by
+ * WEIGHT, SIZE and ELEVATION, never by hue.
  *
  * Dark values are chosen to match what the shared `Sheet` already rendered
  * (`--surface` = the old `neutral-900`), so adopting tokens in `ui/index.tsx`

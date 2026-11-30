@@ -18,7 +18,6 @@ const stripComments = (body: string): string =>
 const readCode = (p: string) => stripComments(read(p));
 
 const TASK = "11111111-1111-4111-8111-111111111111";
-const TOPIC = "22222222-2222-4222-8222-222222222222";
 
 const gate = {
   kind: "focus" as const,
@@ -30,40 +29,33 @@ const gate = {
 
 /**
  * ADR-0004 — the gate is the only door. These tests pin the two properties the
- * decision actually rests on: exactly one start target, and a Task that cannot
- * outlive a failed start.
+ * decision actually rests on: one gate shape for both start targets, and a Task
+ * that cannot outlive a failed start.
+ *
+ * ADR-0008 changed how the new-task target is NAMED: it was a `topicId`, with an
+ * XOR against `taskId`; with no Topic, the absence of `taskId` is the target.
  */
-describe("ADR-0004 — one gate, two targets, exactly one of them", () => {
+describe("ADR-0004 — one gate, two targets", () => {
   it("accepts a start on an existing task (the `/` path)", () => {
     expect(startSessionSchema.safeParse({ ...gate, taskId: TASK }).success).toBe(true);
   });
 
-  it("accepts a start on a new task by topic (the ⌘K path)", () => {
-    expect(startSessionSchema.safeParse({ ...gate, topicId: TOPIC }).success).toBe(true);
+  it("accepts a start on a new task from WHAT alone (the ⌘K path, ADR-0008)", () => {
+    expect(startSessionSchema.safeParse(gate).success).toBe(true);
   });
 
-  it("rejects BOTH targets — the gate must know what it is starting", () => {
-    expect(
-      startSessionSchema.safeParse({ ...gate, taskId: TASK, topicId: TOPIC }).success,
-    ).toBe(false);
-  });
-
-  it("rejects NEITHER target", () => {
-    expect(startSessionSchema.safeParse(gate).success).toBe(false);
+  it("carries no topic into the start — the field is gone, not optional", () => {
+    const parsed = startSessionSchema.safeParse({ ...gate, topicId: TASK });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && "topicId" in parsed.data).toBe(false);
   });
 
   it("still enforces Rules 2 and 3 on the NEW-TASK target, not just the old one", () => {
     // The gate forking is the failure mode this whole shape exists to prevent:
     // a second target that quietly asks for less than the first.
-    expect(startSessionSchema.safeParse({ ...gate, topicId: TOPIC, why: "" }).success).toBe(
-      false,
-    );
-    expect(
-      startSessionSchema.safeParse({ ...gate, topicId: TOPIC, why: "   " }).success,
-    ).toBe(false);
-    expect(
-      startSessionSchema.safeParse({ ...gate, topicId: TOPIC, finishLine: "" }).success,
-    ).toBe(false);
+    expect(startSessionSchema.safeParse({ ...gate, why: "" }).success).toBe(false);
+    expect(startSessionSchema.safeParse({ ...gate, why: "   " }).success).toBe(false);
+    expect(startSessionSchema.safeParse({ ...gate, finishLine: "" }).success).toBe(false);
   });
 
   it("keeps `kind` to three arms — ADR-0004 added a target, never a fourth kind", () => {
@@ -117,6 +109,43 @@ describe("ADR-0004 — a blocked start leaves no task behind", () => {
   });
 });
 
+describe("ADR-0008 — 0011 redefines the new-task start without a topic, and keeps ADR-0004's guarantees", () => {
+  // 0011 is now the LIVE definition of `start_focus_on_new_task`, so the
+  // properties pinned on 0004 above must hold on it too.
+  const migration = read("supabase/migrations/0011_drop_topics.sql");
+  const sql = migration.replace(/^\s*--.*$/gm, "");
+  const startFn = sql.slice(
+    sql.indexOf("create function start_focus_on_new_task"),
+    sql.indexOf("create function promote_filler"),
+  );
+
+  it("drops the topic-taking signatures before recreating, so no overload survives", () => {
+    expect(sql).toContain("drop function if exists start_focus_on_new_task(uuid, text, text, text, int);");
+    expect(sql).toContain(
+      "drop function if exists promote_filler(uuid, text, text, int, session_status, uuid);",
+    );
+    expect(sql.indexOf("drop function if exists start_focus_on_new_task")).toBeLessThan(
+      sql.indexOf("create function start_focus_on_new_task"),
+    );
+  });
+
+  it("still COMPOSES start_focus_session and inserts the task in the same body", () => {
+    expect(startFn).toMatch(/select \* into s from start_focus_session\(/);
+    expect(startFn).toMatch(/insert into tasks \(what, status\)/);
+    expect(startFn).not.toMatch(/insert into sessions/);
+  });
+
+  it("takes no topic and catches nothing", () => {
+    expect(startFn).not.toMatch(/topic/);
+    expect(sql).not.toMatch(/exception\s+when/i);
+    expect(sql).not.toMatch(/security\s+definer/i);
+  });
+
+  it("calls both RPCs from the store without a topic argument", () => {
+    expect(readCode("src/lib/store/sessions.ts")).not.toMatch(/p_topic_id/);
+  });
+});
+
 describe("ADR-0004 — the app has one door", () => {
   const quickCapture = readCode("src/components/capture/QuickCapture.tsx");
 
@@ -125,6 +154,17 @@ describe("ADR-0004 — the app has one door", () => {
     // It must not create a Task on its own: that would put a task insert in
     // front of Rule 1's conflict check.
     expect(quickCapture).not.toMatch(/\/api\/tasks/);
+  });
+
+  it("keeps a KEYBOARD start: Enter in WHAT submits the gate (moved from Topic, ADR-0008)", () => {
+    // Enter in the Topic field was the gate's only keyboard submit. Removing the
+    // field without moving it would make every ⌘K start need the mouse, which is
+    // the 20-second build gate being spent. `start()` still validates WHY and
+    // FINISH LINE, so this is no shortcut past the gate.
+    const gate = readCode("src/components/session/GateForm.tsx");
+    const whatInput = gate.slice(gate.indexOf("autoFocus"), gate.indexOf('label="Why"'));
+    expect(whatInput).toMatch(/onKeyDown=\{\(e\) => \{\s*if \(e\.key === "Enter"\)/);
+    expect(whatInput).toContain("void start();");
   });
 
   it("keeps the gate reachable by chord from every page", () => {

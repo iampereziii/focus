@@ -22,8 +22,6 @@ import type {
   SessionStatus,
   Task,
   TaskStatus,
-  Topic,
-  TopicStatus,
 } from "@/types/db";
 
 type Row = Record<string, unknown>;
@@ -105,7 +103,6 @@ function enumOrNull<T extends string>(
   return v as T;
 }
 
-const TOPIC_STATUSES = ["active", "parked", "done"] as const satisfies readonly TopicStatus[];
 const TASK_STATUSES = [
   "backlog",
   "today",
@@ -143,22 +140,9 @@ const CHECK_IN_ANSWERS = [
   "drifted",
 ] as const satisfies readonly CheckInAnswer[];
 
-export function toTopic(row: Row): Topic {
-  return {
-    id: str(row, "id"),
-    name: str(row, "name"),
-    why: strOrNull(row, "why"),
-    color: str(row, "color"),
-    status: enumOf(row, "status", TOPIC_STATUSES),
-    createdAt: str(row, "created_at"),
-    archivedAt: strOrNull(row, "archived_at"),
-  };
-}
-
 export function toTask(row: Row): Task {
   return {
     id: str(row, "id"),
-    topicId: str(row, "topic_id"),
     what: str(row, "what"),
     why: strOrNull(row, "why"),
     finishLine: strOrNull(row, "finish_line"),

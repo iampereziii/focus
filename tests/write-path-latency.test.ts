@@ -233,16 +233,16 @@ describe("every write control reports itself in flight", () => {
     expect(closedBranch.slice(0, 400)).not.toContain("Nothing was saved");
   });
 
-  it("the gate resolves a known topic locally instead of posting twice", () => {
-    // MOVED, NOT WEAKENED (ADR-0004, 2026-08-20). This assertion used to read
-    // `QuickCapture.tsx`, because that is where the topic was resolved when
-    // capture and the gate were two separate acts. They are one act now — ⌘K
-    // opens the gate itself — so the local resolve moved into `GateForm` with
-    // the rest of the submit. Same two matchers, same property: the common
-    // path, starting into a topic that already exists, does no topic write.
+  it("the gate makes ONE request between the tap and the timer", () => {
+    // Replaces "the gate resolves a known topic locally instead of posting
+    // twice" (ADR-0008, 2026-11-30). That test guarded the topic write that sat
+    // in front of the start; with no Topic there is nothing to resolve, so the
+    // property it protected — no extra write on the common path — now holds
+    // absolutely: the submit posts to `/api/sessions` and nowhere else.
     const gate = stripComments(read("src/components/session/GateForm.tsx"));
-    expect(gate).toMatch(/topics\.find\(/);
-    expect(gate).toContain("known?.id ??");
+    expect(gate.match(/api\.post</g)).toHaveLength(1);
+    expect(gate).toContain('api.post<Session>("/api/sessions"');
+    expect(gate).not.toMatch(/\/api\/topics/);
   });
 });
 

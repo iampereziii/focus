@@ -208,9 +208,12 @@ describe("the landscape pass — the window is filled, not just fitted", () => {
       const src = codeOnly(read(rel));
       expect(src, rel).not.toContain("compact:min-w-[11rem]");
       expect(src, rel).not.toContain("compact:flex-wrap");
-      // Still a pair, though: two fields sharing the row via `min-w-0 flex-1`.
-      expect((src.match(/min-w-0 flex-1/g) ?? []).length, rel).toBeGreaterThanOrEqual(2);
     }
+    // Still a pair in the promote form: two fields sharing the row via
+    // `min-w-0 flex-1`. The gate's WHAT/Topic pair is gone since ADR-0008
+    // removed Topic, so WHAT stands alone and only the footer pairs there.
+    const promote = codeOnly(read("src/components/session/PromoteForm.tsx"));
+    expect((promote.match(/min-w-0 flex-1/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
 
   it("gives the interval row more of the footer than the buttons", () => {
@@ -235,14 +238,15 @@ describe("the landscape pass — the window is filled, not just fitted", () => {
     expect(backlog).toContain("title={task.what}");
   });
 
-  it("keeps the wrap on `/`, where the column count is DATA", () => {
-    // The one row that still wraps, and deliberately: the number of topic groups
-    // is content, not layout. Two columns at 500 px, more when the window is
-    // dragged wider. The 13rem floor stops a third column squashing — it is no
-    // longer rescuing a window narrower than 500, because there isn't one.
+  it("renders `/` as ONE flat list, with no wrapping row left (ADR-0008)", () => {
+    // Inverted 2026-11-30. `/` kept the one deliberate wrap in the app — topic
+    // groups laid into the width, because their count was data. ADR-0008
+    // removed Topic, so there are no groups to wrap and no row whose height
+    // depends on data.
     const backlog = codeOnly(read("src/components/session/BacklogList.tsx"));
-    expect(backlog).toContain("flex flex-wrap items-start");
-    expect(backlog).toContain("min-w-[13rem] flex-1");
+    expect(backlog).not.toContain("flex-wrap");
+    expect(backlog).not.toContain("min-w-[13rem]");
+    expect(backlog.match(/<ul\b/g)?.length).toBe(2); // the pinned list + the one task list
   });
 
   it("makes the session screen as tall as the window, without a second copy of the nav height", () => {
@@ -472,16 +476,13 @@ describe("the window is filled, and nothing exceeds it", () => {
   });
 });
 
-describe("the scratch pad's colour is the topic's, not a new one", () => {
+describe("the app is monochrome by design — no colour anywhere (ADR-0008)", () => {
   /**
-   * `globals.css` reserves colour for `Topic.color` and says so at length: there
-   * is deliberately no accent token, because a second colour system would compete
-   * for the eye and force the reader to learn which of the two carries data.
-   *
-   * Tinting the scratch pad is allowed only because it renders THAT hue, carrying
-   * THAT meaning. These are the checks that keep it that way — "add some colour"
-   * is exactly the request that would otherwise erode the rule one element at a
-   * time.
+   * Rewritten 2026-11-30. `globals.css` used to reserve colour for `Topic.color`,
+   * and the scratch pad was tinted with it because that hue meant "which topic
+   * this belongs to". ADR-0008 removed Topic, so colour has nothing left to
+   * mean, and none is used. "Add some colour" is now a reversal of ADR-0008 that
+   * needs its own ADR — these checks are what make that visible.
    */
   it("declares no new colour custom property", () => {
     // The eight neutrals, and nothing else. A ninth is the accent token this
@@ -499,18 +500,19 @@ describe("the scratch pad's colour is the topic's, not a new one", () => {
     ]);
   });
 
-  it("takes the pad's colour from `topic.color`, never from a literal", () => {
-    expect(session).toContain("borderLeftColor: topic.color");
-    expect(session).toContain("color-mix(in srgb, ${topic.color} 8%, var(--background))");
-    // No hex anywhere in the component — the hue arrives as data or not at all.
+  it("gives the pad the neutral spine on EVERY session, with no colour as data", () => {
+    // Was "takes the pad's colour from `topic.color`" plus a neutral fallback
+    // for interrupts. The fallback is now the only branch.
+    expect(session).toContain("border-l-2 border-border-strong");
+    expect(codeOnly(session)).not.toMatch(/\.color\b/);
+    expect(codeOnly(session)).not.toContain("color-mix");
     expect(codeOnly(session)).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 
-  it("falls back to the neutral spine for an interrupt", () => {
-    // A `pulled` or `filler` session has no task and therefore no topic. The
-    // neutral spine is the honest answer, not a degraded one.
-    expect(session).toContain("border-l-2 border-border-strong");
-    expect(session).toContain("topic === null");
+  it("renders no data-driven colour on `/` either", () => {
+    const backlog = codeOnly(read("src/components/session/BacklogList.tsx"));
+    expect(backlog).not.toMatch(/\.color\b/);
+    expect(backlog).not.toContain("color-mix");
   });
 
   it("keeps the pad ephemeral — colour is presentation, not persistence", () => {

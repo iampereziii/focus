@@ -107,7 +107,10 @@ describe("the backlog row — a Drop action for the unused `dropped` status", ()
   });
 
   it("renders both Start and Drop on every row — additive, not a replacement", () => {
-    const rowBlock = list.split("items.map((task)")[1]?.split("</ul>")[0] ?? "";
+    // Locator updated 2026-11-30 (ADR-0008): the rows were `items.map` inside
+    // each topic group; the list is flat now, so they are `tasks.map`. The
+    // assertion below — Start and Drop on every row — is unchanged.
+    const rowBlock = list.split("tasks.map((task)")[1]?.split("</ul>")[0] ?? "";
     expect(rowBlock).toContain("Start");
     expect(rowBlock).toContain("Drop");
   });

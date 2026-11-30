@@ -5,14 +5,12 @@ import { api } from "@/lib/api";
 import { useLive } from "@/lib/live";
 import { SessionSkeleton } from "@/components/session/SessionSkeleton";
 import { SessionView } from "@/components/session/SessionView";
-import type { Session, Topic } from "@/types/db";
+import type { Session } from "@/types/db";
 
 export type SessionWithRelations = {
   session: Session;
   parent: Session | null;
   children: Session[];
-  /** Tints the scratch pad. `null` for an interrupt, which has no task. */
-  topic: Topic | null;
 };
 
 const subscribeNever = () => () => {};
@@ -66,5 +64,5 @@ export function SessionScreen({
   if (!ready) return <SessionSkeleton />;
 
   const current = data ?? initial;
-  return <SessionView initial={current.session} parent={current.parent} topic={current.topic} />;
+  return <SessionView initial={current.session} parent={current.parent} />;
 }

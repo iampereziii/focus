@@ -20,10 +20,10 @@
  *
  * `<GateForm task={…} />`   — start a task that already exists. WHAT is read-only
  *                             (it was written at capture); this is `/`'s path.
- * `<GateForm topics={…} />` — start a task that does not exist yet. WHAT is
- *                             editable and a topic picker appears above it. This
- *                             is the ⌘K path, and after ADR-0004 it is the ONLY
- *                             way a task enters the system at all.
+ * `<GateForm />`            — start a task that does not exist yet. WHAT is
+ *                             editable. This is the ⌘K path, and after ADR-0004
+ *                             it is the ONLY way a task enters the system at all.
+ *                             It had a Topic picker until ADR-0008 removed Topic.
  *
  * ── PREFILLED ON RESTART, NOT SKIPPED (2026-08-26) ──────────────────────────
  *
@@ -53,13 +53,13 @@
  * that is the gate forking, which is the failure mode this shape exists to
  * prevent. The same reasoning as the push path: one implementation serves both.
  *
- * The FIELD COUNT is load-bearing and is now at its ceiling. New-task mode
- * renders five fields (what, topic, why, finish line, interval). Completion
- * rates hold from three to six fields and fall off past five to seven, so five
- * is the edge of the safe band, not the middle of it. A sixth field is not a
- * design tweak — it is the 20-second build gate being spent. ADR-0004's named
- * fallback if this proves heavy is to CHUNK these into two steps in one sheet,
- * never to re-add a separate un-gated capture.
+ * The FIELD COUNT is load-bearing. New-task mode renders FOUR fields (what,
+ * why, finish line, interval) — one below ADR-0004's ceiling of five, since
+ * ADR-0008 removed the Topic field. Completion rates hold from three to six
+ * fields and fall off past five to seven. The freed slot is headroom, not a
+ * vacancy: spending it is the 20-second build gate being spent. ADR-0004's
+ * named fallback if this proves heavy is to CHUNK these into two steps in one
+ * sheet, never to re-add a separate un-gated capture.
  */
 
 import { useState } from "react";
@@ -67,8 +67,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { Button, Field, Input, SegmentedControl, Textarea } from "@/components/ui";
 import { useAutoGrow } from "@/components/ui/useAutoGrow";
-import { TopicPicker } from "@/components/capture/TopicPicker";
-import type { CheckInInterval, Session, Task, Topic } from "@/types/db";
+import type { CheckInInterval, Session, Task } from "@/types/db";
 
 const INTERVALS: { value: CheckInInterval; label: string }[] = [
   { value: 30, label: "30 min" },
@@ -77,21 +76,14 @@ const INTERVALS: { value: CheckInInterval; label: string }[] = [
   { value: null, label: "Off" },
 ];
 
-/**
- * Exactly one of `task` / `topics`. Modelled as a union rather than two
- * optional props so a call site cannot pass both or neither — the same
- * exactly-one discipline the API schema enforces on `taskId` / `topicId`.
- */
-type GateFormProps =
-  | { task: Task; topics?: undefined; onCancel?: () => void; onStarted?: () => void }
-  | { task?: undefined; topics: Topic[]; onCancel?: () => void; onStarted?: () => void };
+/** `task` present → restart that task. Absent → the ⌘K path, a new task. */
+type GateFormProps = { task?: Task; onCancel?: () => void; onStarted?: () => void };
 
-export function GateForm({ task, topics, onCancel, onStarted }: GateFormProps) {
+export function GateForm({ task, onCancel, onStarted }: GateFormProps) {
   const router = useRouter();
   const newTaskMode = task === undefined;
 
   const [what, setWhat] = useState(task?.what ?? "");
-  const [topicName, setTopicName] = useState("");
   // Prefill on restart (0006). These two lines are unchanged — they always read
   // the task's values; what changed is that the task now HAS them.
   const [why, setWhy] = useState(task?.why ?? "");
@@ -122,13 +114,6 @@ export function GateForm({ task, topics, onCancel, onStarted }: GateFormProps) {
   const [blocking, setBlocking] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Computed, not synced through an effect: an untouched field always shows
-  // (and submits) the first topic once one exists, and typing overrides it.
-  // Pre-filled and overridable, so the common path costs zero taps — the same
-  // budget argument as the interval above.
-  const effectiveTopicName =
-    topicName === "" ? (topics?.[0]?.name ?? "Inbox") : topicName;
-
   async function start() {
     // Guarded in the handler, not only by the button: this form submits from the
     // keyboard too, and ADR-0001's whole budget is measured from this tap.
@@ -146,36 +131,16 @@ export function GateForm({ task, topics, onCancel, onStarted }: GateFormProps) {
       // checked by hand in DevTools (Network), not by an in-app stopwatch: the old
       // one only printed to the console and stopped before the next page loaded.
       //
-      // ADR-0004 keeps the topic resolve in this path: it sits between the tap and
-      // the timer, and it is the one step start-on-capture ADDED, so a slow start
-      // should be read with it included.
-      // ADR-0004: in new-task mode the Task is NOT created here. Only the
-      // topic is resolved — then the task and the session are created
-      // together, server-side, in ONE transaction. Creating the task from the
-      // client would put a task insert in front of Rule 1's conflict check,
-      // and a blocked start would leave behind precisely the never-started
-      // row ADR-0004 exists to prevent.
-      //
-      // NO WRITE ON THE COMMON PATH, ONE ONLY WHEN THE TOPIC IS GENUINELY NEW
-      // — the local resolve carried over from capture, which is where this
-      // logic lived until the gate absorbed it. `topics` is loaded eagerly by
-      // `QuickCapture`, so starting into a topic that already exists needs no
-      // topic write at all. Case-insensitive to agree with the uniquely
-      // indexed `topics(lower(name))`: matching case-sensitively would send
-      // "inbox" down the create path to be resolved back to "Inbox", which is
-      // the round trip this avoids.
-      let target: { taskId: string } | { topicId: string };
-      if (newTaskMode) {
-        const name = effectiveTopicName.trim() === "" ? "Inbox" : effectiveTopicName.trim();
-        const known = topics.find((t) => t.name.toLowerCase() === name.toLowerCase());
-        target = { topicId: known?.id ?? (await api.post<Topic>("/api/topics", { name })).id };
-      } else {
-        target = { taskId: task.id };
-      }
-
+      // ADR-0004: in new-task mode the Task is NOT created here — omitting
+      // `taskId` makes the server create the task and the session together, in
+      // ONE transaction. Creating the task from the client would put a task
+      // insert in front of Rule 1's conflict check, and a blocked start would
+      // leave behind precisely the never-started row ADR-0004 exists to prevent.
+      // ONE request between the tap and the timer (ADR-0008 removed the topic
+      // resolve that used to sit in front of it).
       const session = await api.post<Session>("/api/sessions", {
         kind: "focus",
-        ...target,
+        ...(newTaskMode ? {} : { taskId: task.id }),
         what: newTaskMode ? what.trim() : task.what,
         why: why.trim(),
         finishLine: finishLine.trim(),
@@ -228,7 +193,7 @@ export function GateForm({ task, topics, onCancel, onStarted }: GateFormProps) {
     // `clamp()` on `vh` — 6 px at 337, ~24 px by 815 — so the gate is as tight as
     // it has to be and as open as it can be, at every height in between.
     //
-    // NOTHING IS REMOVED. Same five fields, same wording, same rejections. WHY and
+    // NOTHING IS REMOVED. Same fields, same wording, same rejections. WHY and
     // FINISH LINE open at `min-h-writing`, which is one row at 337 and two by
     // ~800, growing on the first wrapped line either way — the space to write a
     // sentence in is preserved, it is just no longer reserved before there is a
@@ -236,25 +201,10 @@ export function GateForm({ task, topics, onCancel, onStarted }: GateFormProps) {
     // a licence to spend it.
     <div className="flex flex-1 flex-col space-y-rhythm">
       {/*
-        A PAIRING ROW — and as of 2026-09-07 it is UNCONDITIONAL.
-
-        It used to wrap: `compact:flex-wrap` with `compact:min-w-[11rem]` on each
-        field, so a pair sat side by side while there was room and stacked below
-        ~362 px. That existed because the window's width was a guess, and the
-        guess kept moving — 340, then 500, then 480 across three passes.
-
-        The width is now MEASURED and it is a hard floor of 500 px. So the wrap
-        is not robustness any more, it is a variable this form does not need: a
-        wrapping row has an unpredictable HEIGHT, and height — 337 px at the
-        shortest — is the axis that actually runs out. Fixing the row count is
-        what makes the height budget spendable at all.
-
-        WHAT and TOPIC are both single-line, so they pair. `min-w-0` lets each
-        one shrink rather than push the row wide; without it a long topic name
-        would overflow to the right.
+        WHAT stands alone since ADR-0008 removed the Topic field it was paired
+        with. Its row height is unchanged: one single-line field either way.
       */}
-      <div className="flex gap-rhythm">
-      <Field label="What" error={errors.what} className="min-w-0 flex-1">
+      <Field label="What" error={errors.what}>
         {newTaskMode ? (
           <Input
             autoFocus
@@ -262,31 +212,23 @@ export function GateForm({ task, topics, onCancel, onStarted }: GateFormProps) {
             maxLength={200}
             placeholder="Rename the sync job"
             onChange={(e) => setWhat(e.target.value)}
+            // THE GATE'S KEYBOARD SUBMIT. It lived on the Topic field until
+            // ADR-0008; without it, a ⌘K start would need the mouse, which the
+            // 20-second build gate is measured against. Not a fast path to a
+            // half-filled start: `start()` still rejects an empty WHY or FINISH
+            // LINE. WHAT is the only single-line field — Enter in WHY or FINISH
+            // LINE stays a newline.
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void start();
+              }
+            }}
           />
         ) : (
           <Input value={task.what} readOnly className="opacity-70" />
         )}
       </Field>
-
-      {newTaskMode && (
-        <Field
-          label="Topic"
-          hint="type a new name to create it"
-          className="min-w-0 flex-1"
-        >
-          <TopicPicker
-            topics={topics}
-            value={effectiveTopicName}
-            onChange={setTopicName}
-            // Enter on the topic field submits the gate, same as capture always
-            // did — but the gate can reject, so this is not a fast path to a
-            // half-filled start: `start()` validates WHY and FINISH LINE first.
-            onSubmit={() => void start()}
-            disabled={busy}
-          />
-        </Field>
-      )}
-      </div>
 
       <Field label="Why" hint="one sentence" error={errors.why}>
         <Textarea

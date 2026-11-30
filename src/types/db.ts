@@ -10,25 +10,6 @@
  * Nothing here is invented. If a field seems missing, it is a spec question.
  */
 
-// ── Topic ─────────────────────────────────────────────────────────────────────
-
-/** v1: always `active`. Nothing parks or completes a Topic — the board is cut. */
-export type TopicStatus = "active" | "parked" | "done";
-
-export interface Topic {
-  id: string;
-  /** Max 80 chars. The only field the user supplies at capture (Gap 14). */
-  name: string;
-  /** Always null in v1 — Rule 15 defers with the topic board. */
-  why: string | null;
-  /** Hex. Assigned server-side from a fixed palette; never picked by the user in v1. */
-  color: string;
-  status: TopicStatus;
-  createdAt: string;
-  /** Always null in v1 — nothing archives. */
-  archivedAt: string | null;
-}
-
 // ── Task ──────────────────────────────────────────────────────────────────────
 
 export type TaskStatus = "backlog" | "today" | "done" | "dropped";
@@ -41,15 +22,13 @@ export type TaskStatus = "backlog" | "today" | "done" | "dropped";
  * values forward so a restart opens the gate pre-filled instead of blank
  * (feature-brief-gate-prefill-on-restart.md, 0006). They are read by exactly one
  * thing — `GateForm`'s initial state — and they must never be rendered on `/`,
- * which Rule 12 keeps to title, topic and status.
+ * which Rule 12 keeps to title and status.
  *
  * They were permanently null before 0006, so anything written against the
  * assumption that they are always null is now wrong.
  */
 export interface Task {
   id: string;
-  /** Rule 8: no orphan tasks. Every Task belongs to exactly one Topic. */
-  topicId: string;
   /**
    * Max 200 chars. The one field the gate does not re-ask on a restart — it is
    * read-only in existing-task mode (ADR-0004 retired Rule 9's "cheap capture";

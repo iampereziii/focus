@@ -15,13 +15,9 @@
  *
  * WHAT GOES HERE (as the build proceeds — one module per aggregate):
  *
- *   topics.ts    listTopics, createTopicByName  → GET/POST /api/topics
- *                `color` is assigned from PALETTE below; never picked by the
- *                user in v1 (Gap 14). Called inline from quick capture — it must
- *                not open a screen or add a step to the capture path.
- *
  *   tasks.ts     listTasks, createTask, updateTask
- *                Rule 9: create requires ONLY `what` + `topicId`.
+ *                A task is only its `what`. There is no Topic (ADR-0008).
+ *                `createTask` has had no UI caller since ADR-0004 and is kept.
  *
  *   sessions.ts  startSession, closeSession, suspendAndStartInterrupt,
  *                resumeSession, rearmFiller, promoteFiller
@@ -61,19 +57,3 @@
  */
 
 export * from "./mappers";
-
-/**
- * The fixed topic palette. `POST /api/topics` cycles this — the user never picks
- * a colour in v1, because there is no topic editor (Gap 14). Index by
- * `topicCount % PALETTE.length`.
- */
-export const PALETTE = [
-  "#64748b", // slate — seeded 'Inbox' takes this one (supabase/seed.sql)
-  "#0ea5e9", // sky
-  "#10b981", // emerald
-  "#f59e0b", // amber
-  "#ef4444", // red
-  "#8b5cf6", // violet
-  "#ec4899", // pink
-  "#14b8a6", // teal
-] as const;

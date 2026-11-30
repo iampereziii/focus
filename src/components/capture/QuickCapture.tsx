@@ -17,12 +17,12 @@
  * protocol was written on paper and rejected the same day, and every budget
  * below is aimed at that:
  *   · the sheet still opens in UNDER 150 ms from keypress — nothing is fetched
- *     at open, topics are still loaded eagerly, and `GateForm` fetches nothing
- *     at mount;
+ *     at open and `GateForm` fetches nothing at mount (since ADR-0008 there is
+ *     no topic list to preload either);
  *   · the whole start still has to land inside the 20-SECOND BUILD GATE, which
  *     is the thing that blocks ship;
- *   · the topic is still PRE-FILLED and overridable, so the common path costs
- *     zero taps for it — same argument as the check-in interval.
+ *   · the check-in interval is still PRE-SELECTED, so the common path costs
+ *     zero taps for it.
  *
  * Not a route, on purpose: a global sheet reachable by keyboard from anywhere.
  *
@@ -44,11 +44,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { api } from "@/lib/api";
-import { useLive } from "@/lib/live";
 import { Sheet } from "@/components/ui";
 import { GateForm } from "@/components/session/GateForm";
-import type { Session, Topic } from "@/types/db";
+import type { Session } from "@/types/db";
 
 export function QuickCapture({
   active = null,
@@ -94,11 +92,6 @@ export function QuickCapture({
     setSeenPathname(pathname);
     setOpen(false);
   }
-
-  // Loaded eagerly so opening the sheet is never waiting on a fetch — the 150 ms
-  // budget is measured from keypress, not from data arriving. A topic created
-  // inline invalidates `topics`, so this list is current on the NEXT open.
-  const { data: topics = [] } = useLive<Topic[]>("topics", () => api.get<Topic[]>("/api/topics"));
 
   // `onCaptured` is still wired and still called. `/` is a Server Component, so
   // a client component can't invalidate its data on its own — `AppShell` passes
@@ -166,7 +159,6 @@ export function QuickCapture({
           forking, and the laxer branch becomes the one that gets used.
         */}
         <GateForm
-          topics={topics}
           onCancel={() => {
             setOpen(false);
             onCaptured?.();

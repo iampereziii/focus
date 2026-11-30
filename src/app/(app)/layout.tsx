@@ -18,8 +18,7 @@
  * `/log` and `/session/[id]` are still client components (the SSR swap's own
  * follow-up-slice note above), so they still fetch client-side and still need
  * to go live rather than fetch-once. `<SWRConfig>` provides the four
- * mandatory opt-outs (Risk 1) for both, plus QuickCapture's topic list —
- * kept in this ONE place, same requirement as before the swap, just moved to
+ * mandatory opt-outs (Risk 1) for both — kept in this ONE place, same requirement as before the swap, just moved to
  * wrap `AppShell` instead of living inside it (this file doesn't need "use
  * client" to render a client component from the `swr` package). It does NOT
  * cover `/` any more: it reads straight from this Server Component, with no
