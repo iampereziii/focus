@@ -310,7 +310,8 @@ export function GateForm({ task, onCancel, onStarted }: GateFormProps) {
             options={INTERVALS}
             value={interval}
             onChange={(value) => void start(value)}
-            pending={busy ? interval : null}
+            // By position, so `Off` (whose value is null) spins like the rest.
+            pendingIndex={busy ? INTERVALS.findIndex((o) => o.value === interval) : null}
             disabled={busy}
           />
         </Field>

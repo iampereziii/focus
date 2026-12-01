@@ -134,7 +134,9 @@ describe("SegmentedControl — the row that cannot overflow", () => {
   });
 
   it("names WHICH segment is in flight, like every other write control", () => {
-    expect(ui).toContain("const busy = pending !== null && pending === opt.value;");
+    // By value, or by position where `null` is a real value (the gate's Off).
+    expect(ui).toContain("pending !== null && pending === opt.value");
+    expect(ui).toContain("pendingIndex !== null ? i === pendingIndex");
     expect(ui).toContain("animate-spin");
   });
 

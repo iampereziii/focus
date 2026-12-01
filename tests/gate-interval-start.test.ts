@@ -131,3 +131,29 @@ describe("GateForm — tapping an interval starts the session", () => {
     expect(screen.getByRole("group", { name: "Start, checking in every" })).toBeTruthy();
   });
 });
+
+describe("GateForm — the tapped segment shows it is starting", () => {
+  it("marks Off busy too, not only the numbered intervals", async () => {
+    // Hold the request open so the busy state can be observed.
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((res) => (release = res))),
+    );
+    render(createElement(GateForm));
+    fillNewTask();
+    fireEvent.click(screen.getByRole("button", { name: "Off" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Off" }).getAttribute("aria-busy")).toBe("true"),
+    );
+    expect(screen.getByRole("button", { name: "30 min" }).getAttribute("aria-busy")).toBeNull();
+    release(
+      new Response(JSON.stringify({ data: { id: "s-2" } }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/session/s-2"));
+  });
+});

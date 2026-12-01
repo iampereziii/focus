@@ -105,6 +105,7 @@ export function SegmentedControl<T extends string | number | null>({
   value,
   onChange,
   pending = null,
+  pendingIndex = null,
   disabled = false,
   label,
   className = "",
@@ -115,6 +116,12 @@ export function SegmentedControl<T extends string | number | null>({
   onChange: (value: T) => void;
   /** The segment whose write is in flight, or null. */
   pending?: T | null;
+  /**
+   * The busy segment by POSITION. Use it where `null` is one of the values
+   * (the gate's `Off`): `pending` can't mark that segment busy, because
+   * `pending={null}` already means "nothing in flight".
+   */
+  pendingIndex?: number | null;
   disabled?: boolean;
   /** Accessible name for the group — required whenever no visible label sits above it. */
   label?: string;
@@ -134,14 +141,15 @@ export function SegmentedControl<T extends string | number | null>({
         const selected = value !== undefined && opt.value === value;
         // `null` is a legitimate VALUE here (the interval's `Off`), so a busy
         // segment is only ever one whose value matches a non-null `pending`.
-        const busy = pending !== null && pending === opt.value;
+        const busy =
+          pendingIndex !== null ? i === pendingIndex : pending !== null && pending === opt.value;
         return (
           <button
             key={String(opt.value)}
             type="button"
             aria-pressed={value === undefined ? undefined : selected}
             aria-busy={busy || undefined}
-            disabled={disabled || pending !== null}
+            disabled={disabled || pending !== null || pendingIndex !== null}
             onClick={() => onChange(opt.value)}
             className={`inline-flex min-w-0 items-center justify-center gap-1.5 px-2 py-control-y text-body font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground ${
               i > 0 ? "border-l border-border-strong" : ""
