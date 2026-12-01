@@ -163,6 +163,7 @@ export function PromoteForm({
         label="Check in every"
         hint="inherited from this session — change it if you want"
         className="min-w-0 flex-1"
+        group
       >
         <SegmentedControl options={INTERVALS} value={checkIn} onChange={setCheckIn} disabled={busy} />
       </Field>
@@ -176,6 +177,7 @@ export function PromoteForm({
           }
           hint="promoting ends it — say how it ended"
           className="min-w-0 flex-1"
+          group
         >
           <SegmentedControl
             options={GRANDPARENT_STATUSES}

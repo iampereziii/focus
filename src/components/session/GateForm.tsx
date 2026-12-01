@@ -298,6 +298,7 @@ export function GateForm({ task, onCancel, onStarted }: GateFormProps) {
           label="Start, checking in every"
           hint="tap one to start"
           className="min-w-0 flex-1"
+          group
         >
           {/*
             Each segment STARTS the session with that interval — there is no
