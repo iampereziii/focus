@@ -135,11 +135,14 @@ describe("GateForm — pre-filled, never pre-empted", () => {
     expect(gate).not.toMatch(/outcomeNote/);
   });
 
-  it("keeps `Start` a deliberate second act — no auto-submit on open", () => {
+  it("keeps starting a deliberate act — no auto-submit on open", () => {
     // The withdrawn one-tap Resume (Risk 1) would appear here as a start fired
-    // from an effect or on mount rather than from the button.
+    // from an effect or on mount rather than from a tap. Since 2026-12-01 the
+    // tap is on an interval segment (the interval row IS the start control),
+    // and that tap still runs the same WHY / FINISH LINE checks.
     expect(gate).not.toMatch(/useEffect/);
-    expect(gate).toMatch(/onClick=\{\(\) => void start\(\)\}/);
+    expect(gate).toMatch(/onChange=\{\(value\) => void start\(value\)\}/);
+    expect(gate).not.toMatch(/>\s*Start\s*</);
   });
 });
 
