@@ -163,6 +163,7 @@ export function PromoteForm({
         label="Check in every"
         hint="inherited from this session — change it if you want"
         className="min-w-0 flex-1"
+        group
       >
         <SegmentedControl options={INTERVALS} value={checkIn} onChange={setCheckIn} disabled={busy} />
       </Field>
@@ -176,6 +177,7 @@ export function PromoteForm({
           }
           hint="promoting ends it — say how it ended"
           className="min-w-0 flex-1"
+          group
         >
           <SegmentedControl
             options={GRANDPARENT_STATUSES}
@@ -191,6 +193,14 @@ export function PromoteForm({
         <p className="text-label text-red-600">{errors.form}</p>
       )}
 
+      {/*
+        A SEPARATE SUBMIT, ON PURPOSE. The gate starts on an interval tap
+        (2026-12-01); this form deliberately does not. It has two rows of
+        choices (the interval AND how the interrupted session ended), so no
+        single tap is the whole decision, and its final act also CLOSES the
+        grandparent session. Promotion is rare; a deliberate last button is
+        right here. Don't "align" it with the gate.
+      */}
       <div className="flex gap-2">
         <Button onClick={() => void promote()} pending={busy} className="flex-1">
           Promote to real work

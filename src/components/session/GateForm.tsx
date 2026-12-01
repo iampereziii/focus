@@ -34,8 +34,8 @@
  *
  * THIS DOES NOT RELAX ADR-0001, AND THE SHAPE IS WHAT KEEPS IT HONEST. The sheet
  * opens, both fields are visible, both stay editable, both are still REJECTED
- * when empty — clearing a pre-filled field and pressing Start fails exactly as a
- * blank one always did. `Start` remains a deliberate second act.
+ * when empty — clearing a pre-filled field and tapping an interval fails exactly as a
+ * blank one always did. Starting remains a deliberate second act.
  *
  * A one-tap Resume that skips this sheet was proposed and withdrawn the same
  * session (brief Risk 1): it is faster, and it removes the gate from every start
@@ -114,10 +114,21 @@ export function GateForm({ task, onCancel, onStarted }: GateFormProps) {
   const [blocking, setBlocking] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function start() {
+  /**
+   * `chosen` is the interval segment that was tapped. THE INTERVAL ROW IS THE
+   * START BUTTON (2026-12-01): picking the check-in interval and pressing Start
+   * were two taps for one decision, so the tap that chooses the interval now
+   * also submits. Enter in WHAT submits with the pre-selected interval.
+   *
+   * This does NOT relax the gate: the tap still runs the same WHY / FINISH LINE
+   * checks below, and an empty field still refuses the start. It removes a tap,
+   * not a field — the interval is still chosen, never invented (Rule 26a).
+   */
+  async function start(chosen: CheckInInterval = interval) {
     // Guarded in the handler, not only by the button: this form submits from the
     // keyboard too, and ADR-0001's whole budget is measured from this tap.
     if (busy) return;
+    setInterval(chosen);
     const next: typeof errors = {};
     if (newTaskMode && what.trim() === "") next.what = "What are you doing?";
     if (why.trim() === "") next.why = "One sentence. If you can't write it, don't start.";
@@ -144,7 +155,7 @@ export function GateForm({ task, onCancel, onStarted }: GateFormProps) {
         what: newTaskMode ? what.trim() : task.what,
         why: why.trim(),
         finishLine: finishLine.trim(),
-        checkInIntervalMinutes: interval,
+        checkInIntervalMinutes: chosen,
       });
       // Tell the caller the start landed. The caller must NOT close its Sheet
       // here: doing so uncovers the page underneath (`/`) until the session
@@ -269,37 +280,38 @@ export function GateForm({ task, onCancel, onStarted }: GateFormProps) {
       <div aria-hidden className="flex-1" />
 
       {/*
-        The second pairing row, now the panel's FOOTER: the interval sits beside
-        the buttons, on the floor, behind a rule. `Start` then lands in the same
-        place every time instead of moving with the length of the form. Same
-        mechanism, same fallback. `items-end` aligns `Start` with the bottom of
-        the segmented control rather than with its label.
+        The panel's FOOTER: the interval row — which is now also the start
+        control — sits on the floor behind a rule, with Cancel beside it. It
+        lands in the same place every time instead of moving with the length of
+        the form. `items-end` aligns Cancel with the bottom of the segmented
+        control rather than with its label.
 
-        `errors.form` stays BETWEEN them in source order, exactly where it was,
-        and carries `compact:w-full` so a form-level error takes its own line and
-        pushes the buttons below it. That costs the pairing on the rare path
-        where the server refused the start — which is the path where the message
-        should be the widest thing on screen anyway.
+        The interval takes ALL the spare width (`flex-1`); Cancel is one short
+        word. The four labels must stay legible — "30 min" truncating to "30 …"
+        is the control losing the only information it has.
+
+        `errors.form` sits between them in source order with `w-full`, so a
+        form-level error takes its own line and pushes Cancel below it.
       */}
       <div className="flex flex-wrap items-end gap-rhythm border-t border-border pt-rhythm">
-        {/*
-          TWO PARTS INTERVAL TO ONE PART BUTTONS, not the even split this row
-          shipped with (2026-09-07). `flex-1` on both sides reads as fair and is
-          not: the interval carries four labels that must stay legible, and
-          `Start` / `Cancel` carry one short word each. As the fluid ramp grew
-          the type, the even split was the first thing to break — "30 min"
-          truncated to "30 …" at tall viewports, which is the control losing the
-          only information it has. Measured at 500 x 815: all four labels fit.
-        */}
         <Field
-          label="Check in every"
-          hint="the app asks; it never decides"
-          className="min-w-0 flex-[2]"
+          label="Start, checking in every"
+          hint="tap one to start"
+          className="min-w-0 flex-1"
+          group
         >
+          {/*
+            Each segment STARTS the session with that interval — there is no
+            separate Start button any more. The highlighted segment is the
+            pre-selection (last time's choice, or 60 for a new task), which is
+            what Enter in WHAT submits with.
+          */}
           <SegmentedControl
             options={INTERVALS}
             value={interval}
-            onChange={setInterval}
+            onChange={(value) => void start(value)}
+            // By position, so `Off` (whose value is null) spins like the rest.
+            pendingIndex={busy ? INTERVALS.findIndex((o) => o.value === interval) : null}
             disabled={busy}
           />
         </Field>
@@ -315,17 +327,11 @@ export function GateForm({ task, onCancel, onStarted }: GateFormProps) {
           <p className="w-full text-label text-red-600">{errors.form}</p>
         )}
 
-        <div className="flex min-w-0 flex-none gap-2">
-          <Button onClick={() => void start()} pending={busy} className="flex-1">
-            Start
+        {onCancel !== undefined && (
+          <Button variant="ghost" onClick={onCancel} disabled={busy} className="flex-none">
+            Cancel
           </Button>
-
-          {onCancel !== undefined && (
-            <Button variant="ghost" onClick={onCancel} disabled={busy} className="flex-none">
-              Cancel
-            </Button>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

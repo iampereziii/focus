@@ -136,7 +136,7 @@ describe("the compact pass is keyed on the WINDOW, and on one threshold", () => 
 
 describe("the compact pass removes nothing from the gate", () => {
   it("still renders all four gate fields — and no Topic (ADR-0008)", () => {
-    for (const label of ['label="What"', 'label="Why"', 'label="Finish line"', 'label="Check in every"']) {
+    for (const label of ['label="What"', 'label="Why"', 'label="Finish line"', 'label="Start, checking in every"']) {
       expect(gate).toContain(label);
     }
     expect(gate).not.toContain('label="Topic"');

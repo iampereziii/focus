@@ -134,7 +134,9 @@ describe("SegmentedControl — the row that cannot overflow", () => {
   });
 
   it("names WHICH segment is in flight, like every other write control", () => {
-    expect(ui).toContain("const busy = pending !== null && pending === opt.value;");
+    // By value, or by position where `null` is a real value (the gate's Off).
+    expect(ui).toContain("pending !== null && pending === opt.value");
+    expect(ui).toContain("pendingIndex !== null ? i === pendingIndex");
     expect(ui).toContain("animate-spin");
   });
 
@@ -216,13 +218,13 @@ describe("the landscape pass — the window is filled, not just fitted", () => {
     expect((promote.match(/min-w-0 flex-1/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
 
-  it("gives the interval row more of the footer than the buttons", () => {
-    // An even split reads as fair and is not: the interval carries four labels
-    // that must stay legible, `Start` and `Cancel` carry one short word each.
-    // Under the fluid ramp the even split truncated "30 min" to "30 …" at tall
-    // viewports — the control losing the only information it has.
-    expect(codeOnly(gate)).toContain('className="min-w-0 flex-[2]"');
-    expect(codeOnly(gate)).toContain('<div className="flex min-w-0 flex-none gap-2">');
+  it("gives the interval row the footer's spare width, Cancel only its word", () => {
+    // The interval carries four labels that must stay legible; under the fluid
+    // ramp an even split truncated "30 min" to "30 …" at tall viewports. Since
+    // 2026-12-01 the interval row is also the start control, so Start is gone
+    // and the row takes all the spare width beside a fixed-width Cancel.
+    expect(codeOnly(gate)).toContain('className="min-w-0 flex-1"');
+    expect(codeOnly(gate)).toContain('className="flex-none"');
   });
 
   it("spends `/`'s row width on the title, not on the word `Drop`", () => {

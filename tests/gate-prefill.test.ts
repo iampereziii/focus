@@ -9,7 +9,9 @@
  * from being lost:
  *
  *   1. THE GATE IS FILLED IN, NOT RELAXED. The sheet still opens, the fields are
- *      still required non-empty, `Start` is still a deliberate second act. A
+ *      still required non-empty, and starting is still a deliberate tap (on an
+ *      interval since 2026-12-01, ADR-0009 — the sheet being visible is what
+ *      keeps it honest). A
  *      skip-the-sheet Resume was proposed and withdrawn (Risk 1) — it needs a
  *      superseding ADR, not a commit.
  *   2. `null` MEANS `off`, AND SURVIVES THE ROUND TRIP. Rule 26a makes `off` a
@@ -135,11 +137,14 @@ describe("GateForm — pre-filled, never pre-empted", () => {
     expect(gate).not.toMatch(/outcomeNote/);
   });
 
-  it("keeps `Start` a deliberate second act — no auto-submit on open", () => {
+  it("keeps starting a deliberate act — no auto-submit on open", () => {
     // The withdrawn one-tap Resume (Risk 1) would appear here as a start fired
-    // from an effect or on mount rather than from the button.
+    // from an effect or on mount rather than from a tap. Since 2026-12-01 the
+    // tap is on an interval segment (the interval row IS the start control),
+    // and that tap still runs the same WHY / FINISH LINE checks.
     expect(gate).not.toMatch(/useEffect/);
-    expect(gate).toMatch(/onClick=\{\(\) => void start\(\)\}/);
+    expect(gate).toMatch(/onChange=\{\(value\) => void start\(value\)\}/);
+    expect(gate).not.toMatch(/>\s*Start\s*</);
   });
 });
 

@@ -12,6 +12,7 @@ import type {
   Ref,
   TextareaHTMLAttributes,
 } from "react";
+import { useId } from "react";
 
 type Variant = "primary" | "ghost" | "danger";
 
@@ -104,6 +105,7 @@ export function SegmentedControl<T extends string | number | null>({
   value,
   onChange,
   pending = null,
+  pendingIndex = null,
   disabled = false,
   label,
   className = "",
@@ -114,6 +116,12 @@ export function SegmentedControl<T extends string | number | null>({
   onChange: (value: T) => void;
   /** The segment whose write is in flight, or null. */
   pending?: T | null;
+  /**
+   * The busy segment by POSITION. Use it where `null` is one of the values
+   * (the gate's `Off`): `pending` can't mark that segment busy, because
+   * `pending={null}` already means "nothing in flight".
+   */
+  pendingIndex?: number | null;
   disabled?: boolean;
   /** Accessible name for the group — required whenever no visible label sits above it. */
   label?: string;
@@ -133,14 +141,15 @@ export function SegmentedControl<T extends string | number | null>({
         const selected = value !== undefined && opt.value === value;
         // `null` is a legitimate VALUE here (the interval's `Off`), so a busy
         // segment is only ever one whose value matches a non-null `pending`.
-        const busy = pending !== null && pending === opt.value;
+        const busy =
+          pendingIndex !== null ? i === pendingIndex : pending !== null && pending === opt.value;
         return (
           <button
             key={String(opt.value)}
             type="button"
             aria-pressed={value === undefined ? undefined : selected}
             aria-busy={busy || undefined}
-            disabled={disabled || pending !== null}
+            disabled={disabled || pending !== null || pendingIndex !== null}
             onClick={() => onChange(opt.value)}
             className={`inline-flex min-w-0 items-center justify-center gap-1.5 px-2 py-control-y text-body font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground ${
               i > 0 ? "border-l border-border-strong" : ""
@@ -202,6 +211,7 @@ export function Field({
   hint,
   error,
   className = "",
+  group = false,
   children,
 }: {
   label: string;
@@ -214,11 +224,24 @@ export function Field({
    * would put a second element between the row and its label.
    */
   className?: string;
+  /**
+   * Set when `children` is a row of BUTTONS (a `SegmentedControl`), not one
+   * input. A `<label>` forwards every click on its text to its first labelable
+   * descendant, so wrapping a button row in one made a click on the label or
+   * hint press the FIRST button. On the gate that button starts a 30-minute
+   * session (2026-12-01). As a group the field renders a `<div role="group">`
+   * named by its label: clicks on the text do nothing, and screen readers get
+   * the group's name instead of the first button's.
+   */
+  group?: boolean;
   children: ReactNode;
 }) {
-  return (
-    <label className={`block ${className}`}>
-      <span className="text-label font-medium">{label}</span>
+  const labelId = useId();
+  const body = (
+    <>
+      <span id={group ? labelId : undefined} className="text-label font-medium">
+        {label}
+      </span>
       {hint !== undefined && (
         <span className="ml-2 text-label opacity-60">{hint}</span>
       )}
@@ -228,7 +251,14 @@ export function Field({
           {error}
         </p>
       )}
-    </label>
+    </>
+  );
+  return group ? (
+    <div role="group" aria-labelledby={labelId} className={`block ${className}`}>
+      {body}
+    </div>
+  ) : (
+    <label className={`block ${className}`}>{body}</label>
   );
 }
 
