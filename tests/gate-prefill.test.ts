@@ -9,7 +9,9 @@
  * from being lost:
  *
  *   1. THE GATE IS FILLED IN, NOT RELAXED. The sheet still opens, the fields are
- *      still required non-empty, `Start` is still a deliberate second act. A
+ *      still required non-empty, and starting is still a deliberate tap (on an
+ *      interval since 2026-12-01, ADR-0009 — the sheet being visible is what
+ *      keeps it honest). A
  *      skip-the-sheet Resume was proposed and withdrawn (Risk 1) — it needs a
  *      superseding ADR, not a commit.
  *   2. `null` MEANS `off`, AND SURVIVES THE ROUND TRIP. Rule 26a makes `off` a
